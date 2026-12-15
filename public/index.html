@@ -98,7 +98,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
   </svg>
 
   <div class="auth" id="auth">
-    <p id="authText">Sign in with Google to get your reading.</p>
+    <p id="authText">Sign in with Google to reveal your reading.</p>
     <button class="gbtn" id="gsign" type="button"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.4 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-3.9-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
     <button class="link" id="signout" type="button" hidden>Sign out</button>
   </div>
@@ -143,7 +143,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     </div>
   </section>
 
-  <p class="privacy">When you sign in, we save your name, Google email address, the names you enter and your results so the site owner can review them. Nothing is read from your Gmail inbox.</p>
+  <p class="privacy">By signing in, you consent to your name, email and readings being securely stored for review. Your inbox is never accessed.</p>
   <p class="foot">Made for fun. The real score is whatever you two decide to build.</p>
 </main>
 
@@ -200,7 +200,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     var a=document.getElementById("a").value.trim(),
         b=document.getElementById("b").value.trim(),
         sel=form.querySelector("input[name=rel]:checked");
-    if(!window.lcAuth||!window.lcAuth.user)return fail("Sign in with Google first to get your reading.");
+    if(!window.lcAuth||!window.lcAuth.user)return fail("Please sign in with Google to reveal your reading.");
     if(!a||!b)return fail("Enter both names to continue.");
     if(!sel)return fail("Choose how well you know each other.");
     err.textContent="";
@@ -259,7 +259,7 @@ var auth=window.lcAuth={user:null,save:async function(data){
 function render(u){
   auth.user=u||null;
   if(u){text.innerHTML="";var b=document.createElement("span");b.className="who";b.textContent=u.name||u.email;text.append("Signed in as ",b);sign.hidden=true;out.hidden=false}
-  else{text.textContent="Sign in with Google to get your reading.";sign.hidden=false;out.hidden=true}
+  else{text.textContent="Sign in with Google to reveal your reading.";sign.hidden=false;out.hidden=true}
 }
 sign.addEventListener("click",function(){oauthLogin("google")});
 out.addEventListener("click",async function(){try{await logout()}catch(e){}render(null)});
