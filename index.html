@@ -77,6 +77,37 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
 .ghost:hover{background:var(--line)}
 .foot{margin:1.8rem 0 0;font-size:.8rem;color:var(--soft)}
 @media(prefers-reduced-motion:reduce){.beat.run path{animation:none}.bar i{transition:none}}
+
+/* ---------- Mobile ---------- */
+/* Keep phones from inflating text in landscape; let media never exceed its container. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,video,canvas,iframe,embed,object{max-width:100%}
+img,video,canvas{height:auto}
+iframe,embed,object,video{display:block}
+/* Long unbroken names must wrap instead of pushing the page sideways. */
+.pair,.verdict,.note,.err{overflow-wrap:anywhere}
+.m b{min-width:0;overflow-wrap:anywhere}
+
+@media (max-width:519px){
+  body{
+    min-height:100dvh;
+    padding-left:max(1rem,env(safe-area-inset-left,0px));
+    padding-right:max(1rem,env(safe-area-inset-right,0px));
+  }
+  .card{min-width:0}
+  /* Body text at least 16px */
+  label,legend,.err,.note,.m,.foot{font-size:1rem}
+  .m{grid-template-columns:minmax(0,5.75rem) minmax(0,1fr) 2.6rem;gap:.6rem}
+  /* Full-width action buttons are easier to hit */
+  .row > button{flex:1 1 10rem}
+}
+
+/* Tap targets at least 44x44px on small or touch screens */
+@media (max-width:519px),(pointer:coarse){
+  input[type=text]{min-height:44px}
+  .opts span{min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center}
+  button{min-height:48px;min-width:44px}
+}
 </style>
 </head>
 <body>
