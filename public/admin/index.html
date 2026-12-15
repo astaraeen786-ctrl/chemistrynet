@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Results dashboard · Love Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbeef1;--card:#fffafb;--ink:#3a1428;--soft:#8a5b70;--line:#efcdd8;--rose:#d6336c;--rose-deep:#a31d4f;--wash:#fde3ea;--err:#b3261e;
+--serif:"Fraunces",Georgia,serif;--sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1b0a16;--card:#26101f;--ink:#fbe9ef;--soft:#c79bb0;--line:#4a2340;--rose:#ff6f9c;--rose-deep:#ff8fb2;--wash:#35162b;--err:#ff9a92;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 var(--sans);padding:2rem 1rem}
+.wrap{max-width:68rem;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem}
+h1{font:italic 600 clamp(1.9rem,5vw,2.6rem)/1.05 var(--serif);margin:0}
+header p{margin:.3rem 0 0;color:var(--soft)}
+a{color:var(--rose)}
+button{font:700 .92rem var(--sans);cursor:pointer;border:0;border-radius:999px;padding:.65rem 1.1rem;background:var(--rose);color:#fff}
+button:hover{background:var(--rose-deep)}
+button.ghost{background:var(--wash);color:var(--ink)}
+button.ghost:hover{background:var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:1.25rem;padding:1.5rem}
+.gate{text-align:center;padding:3rem 1.5rem}
+.gate p{color:var(--soft);margin:0 0 1.2rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;margin-bottom:1rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.2rem}
+.stat b{display:block;font:600 2rem/1 var(--serif);color:var(--rose);font-variant-numeric:tabular-nums}
+.stat span{font-size:.85rem;color:var(--soft)}
+.tools{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}
+.tools input{flex:1 1 16rem;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:.65rem 1.1rem}
+.count{font-size:.85rem;color:var(--soft);margin:0 0 .6rem}
+.tbl{overflow-x:auto;padding:0}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:.7rem 1rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);font-weight:700;background:var(--wash);position:sticky;top:0}
+td.num{font-variant-numeric:tabular-nums;font-weight:700;color:var(--rose)}
+td small{display:block;color:var(--soft)}
+tr:last-child td{border-bottom:0}
+.empty{padding:2rem;text-align:center;color:var(--soft)}
+.err{color:var(--err);font-weight:500}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Results dashboard</h1>
+      <p id="who">Checking your sign-in…</p>
+    </div>
+    <div>
+      <a href="/">Back to calculator</a>
+      <button class="ghost" id="signout" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <section class="panel gate" id="gate" hidden>
+    <p id="gateText">Sign in with an admin account to view saved results.</p>
+    <button id="signin" type="button">Sign in with Google</button>
+  </section>
+
+  <main id="app" hidden>
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b><span>Readings saved</span></div>
+      <div class="stat"><b id="sPeople">0</b><span>Signed-in people</span></div>
+      <div class="stat"><b id="sAvg">0</b><span>Average score</span></div>
+    </div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search by email, account name, entered names or verdict" aria-label="Search results">
+      <button class="ghost" id="csv" type="button">Download CSV</button>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>When</th><th>Account</th><th>Names entered</th><th>Relationship</th><th>Score</th><th>Verdict</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>No results match.</div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import { getUser, oauthLogin, logout, handleAuthCallback } from "https://esm.sh/@netlify/identity@2.0.1";
+
+const $ = (id) => document.getElementById(id);
+const REL = { close: "Together", friends: "Close friends", crush: "Just a crush", stranger: "Haven’t met" };
+let current = [];
+
+$("signin").addEventListener("click", () => oauthLogin("google"));
+$("signout").addEventListener("click", async () => { try { await logout(); } catch {} location.reload(); });
+
+function showGate(msg) {
+  $("app").hidden = true;
+  $("gate").hidden = false;
+  if (msg) $("gateText").textContent = msg;
+}
+
+function cell(tr, main, sub, cls) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  td.textContent = main;
+  if (sub) { const s = document.createElement("small"); s.textContent = sub; td.append(s); }
+  tr.append(td);
+}
+
+function render(rows) {
+  current = rows;
+  const body = $("rows");
+  body.replaceChildren();
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const d = new Date(r.createdAt);
+    cell(tr, d.toLocaleDateString(), d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    cell(tr, r.userName || "—", r.userEmail);
+    cell(tr, `${r.nameA} & ${r.nameB}`);
+    cell(tr, REL[r.relationship] || r.relationship);
+    cell(tr, r.score + "%", null, "num");
+    cell(tr, r.verdict);
+    body.append(tr);
+  }
+  $("empty").hidden = rows.length > 0;
+  $("count").textContent = `Showing ${rows.length} result${rows.length === 1 ? "" : "s"}${$("q").value.trim() ? " for “" + $("q").value.trim() + "”" : ""}`;
+}
+
+async function load() {
+  const q = $("q").value.trim();
+  const res = await fetch(`/api/admin/results?limit=500&q=${encodeURIComponent(q)}`, { credentials: "same-origin" });
+  if (res.status === 401) return showGate("Your session expired. Sign in again.");
+  if (res.status === 403) return showGate("This account isn’t an admin. Sign in with an admin account.");
+  if (!res.ok) { $("count").innerHTML = '<span class="err">Couldn’t load results. Try again.</span>'; return; }
+  const { rows, stats } = await res.json();
+  $("sTotal").textContent = stats.total;
+  $("sPeople").textContent = stats.people;
+  $("sAvg").textContent = stats.avg + "%";
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  render(rows);
+}
+
+let t;
+$("q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 250); });
+
+$("csv").addEventListener("click", () => {
+  const cols = ["createdAt", "userName", "userEmail", "nameA", "nameB", "relationship", "score", "verdict"];
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [cols.join(","), ...current.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "love-calculator-results.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+try { await handleAuthCallback(); } catch {}
+const user = await getUser();
+if (!user) {
+  $("who").textContent = "Admins only.";
+  showGate();
+} else {
+  $("who").textContent = `Signed in as ${user.email}`;
+  $("signout").hidden = false;
+  await load();
+}
+</script>
+</body>
+</html>

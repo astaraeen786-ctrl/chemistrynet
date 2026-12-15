@@ -76,6 +76,15 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
 .ghost{background:var(--wash);color:var(--ink)}
 .ghost:hover{background:var(--line)}
 .foot{margin:1.8rem 0 0;font-size:.8rem;color:var(--soft)}
+.auth{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0 0 1.4rem;padding:.85rem 1rem;border:1px solid var(--line);border-radius:1rem;background:var(--wash);font-size:.9rem}
+.auth p{margin:0}
+.auth .who{font-weight:700}
+.gbtn{display:inline-flex;align-items:center;gap:.5rem;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:.6rem 1rem;font-size:.92rem}
+.gbtn:hover{border-color:var(--rose)}
+.link{background:none;padding:.3rem 0;color:var(--rose);font-size:.88rem;text-decoration:underline}
+.privacy{margin:.9rem 0 0;font-size:.8rem;color:var(--soft)}
+.saved{font-size:.85rem;color:var(--soft);margin:-.6rem 0 1.2rem}
+.saved:empty{display:none}
 @media(prefers-reduced-motion:reduce){.beat.run path{animation:none}.bar i{transition:none}}
 </style>
 </head>
@@ -87,6 +96,12 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
   <svg class="beat" id="beat" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 26 H88 L102 26 L112 6 L126 42 L138 14 L146 26 H300"/>
   </svg>
+
+  <div class="auth" id="auth">
+    <p id="authText">Sign in with Google to reveal your reading.</p>
+    <button class="gbtn" id="gsign" type="button"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.4 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-3.9-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
+    <button class="link" id="signout" type="button" hidden>Sign out</button>
+  </div>
 
   <form id="form" novalidate>
     <div class="names">
@@ -119,6 +134,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     <p class="pair" id="pair"></p>
     <p class="big"><span id="score">0</span><small>%</small></p>
     <p class="verdict" id="verdict"></p>
+    <p class="saved" id="saved"></p>
     <div class="meters" id="meters"></div>
     <p class="note" id="note"></p>
     <div class="row">
@@ -127,6 +143,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     </div>
   </section>
 
+  <p class="privacy">By signing in, you consent to your name, email and readings being securely stored for review. Your inbox is never accessed.</p>
   <p class="foot">Made for fun. The real score is whatever you two decide to build.</p>
 </main>
 
@@ -183,6 +200,7 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     var a=document.getElementById("a").value.trim(),
         b=document.getElementById("b").value.trim(),
         sel=form.querySelector("input[name=rel]:checked");
+    if(!window.lcAuth||!window.lcAuth.user)return fail("Please sign in with Google to reveal your reading.");
     if(!a||!b)return fail("Enter both names to continue.");
     if(!sel)return fail("Choose how well you know each other.");
     err.textContent="";
@@ -212,6 +230,9 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
         m.querySelectorAll(".bar i").forEach(function(el,i){el.style.width=out.parts[i]+"%"});
       })});
       shareText=a+" & "+b+": "+out.total+"% compatible. "+v;
+      var saved=document.getElementById("saved");saved.textContent="";
+      window.lcAuth.save({nameA:a,nameB:b,relationship:sel.value,score:out.total,verdict:v})
+        .then(function(ok){saved.textContent=ok?"Saved to your account.":"Couldn’t save this result."});
       res.scrollIntoView({behavior:reduce?"auto":"smooth",block:"nearest"});
     },reduce?0:1600);
   });
@@ -228,6 +249,23 @@ button:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
     document.getElementById("a").focus();
   });
 })();
+</script>
+<script type="module">
+import { getUser, oauthLogin, logout, handleAuthCallback, onAuthChange } from "https://esm.sh/@netlify/identity@2.0.1";
+var text=document.getElementById("authText"),sign=document.getElementById("gsign"),out=document.getElementById("signout");
+var auth=window.lcAuth={user:null,save:async function(data){
+  try{var r=await fetch("/api/save",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify(data)});return r.ok}catch(e){return false}
+}};
+function render(u){
+  auth.user=u||null;
+  if(u){text.innerHTML="";var b=document.createElement("span");b.className="who";b.textContent=u.name||u.email;text.append("Signed in as ",b);sign.hidden=true;out.hidden=false}
+  else{text.textContent="Sign in with Google to reveal your reading.";sign.hidden=false;out.hidden=true}
+}
+sign.addEventListener("click",function(){oauthLogin("google")});
+out.addEventListener("click",async function(){try{await logout()}catch(e){}render(null)});
+onAuthChange(function(_e,u){render(u)});
+try{await handleAuthCallback()}catch(e){document.getElementById("err").textContent="Sign-in failed. Please try again."}
+render(await getUser());
 </script>
 </body>
 </html>
